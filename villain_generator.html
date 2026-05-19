@@ -1,0 +1,162 @@
+<!--
+  SUPERVILLAIN NAME GENERATOR — Cult of Customs
+  ---------------------------------------------------------------
+  HOW TO ADD THIS TO SHOPIFY:
+  1. Shopify admin → Online Store → Pages → Add page (or edit one).
+  2. Click the "< >" (Show HTML) button in the content editor toolbar.
+  3. Paste EVERYTHING in this file (from this comment down) into the box.
+  4. Save. That's it — no apps, no backend, no theme edits required.
+
+  It is fully self-contained (HTML + CSS + JS, no external requests),
+  deterministic (the same name always yields the same villain, just
+  like the Wu-Tang Name Generator), and styled to match the
+  Cult of Customs gold-on-black aesthetic.
+-->
+<div id="cc-villain" class="cc-villain">
+  <style>
+    .cc-villain{
+      --gold:#cdaa50; --gold-soft:#e7cf8c; --ink:#1e1e1e; --bg:#111;
+      box-sizing:border-box; max-width:560px; margin:32px auto; padding:32px 28px;
+      background:radial-gradient(ellipse at top,#222 0%,var(--bg) 70%);
+      border:1px solid rgba(205,170,80,.35); border-radius:14px;
+      font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+      color:#eee; text-align:center;
+    }
+    .cc-villain *{box-sizing:border-box}
+    .cc-villain h2{
+      margin:0 0 4px; font-size:13px; letter-spacing:.32em; text-transform:uppercase;
+      color:var(--gold); font-weight:700;
+    }
+    .cc-villain .cc-sub{margin:0 0 22px; font-size:13px; color:#999; letter-spacing:.04em}
+    .cc-villain label{
+      display:block; text-align:left; font-size:11px; letter-spacing:.18em;
+      text-transform:uppercase; color:#aaa; margin:0 0 8px 2px;
+    }
+    .cc-villain input{
+      width:100%; padding:14px 16px; font-size:16px; color:#fff;
+      background:rgba(255,255,255,.04); border:1px solid rgba(205,170,80,.4);
+      border-radius:8px; outline:none; transition:border-color .15s,box-shadow .15s;
+    }
+    .cc-villain input:focus{
+      border-color:var(--gold); box-shadow:0 0 0 3px rgba(205,170,80,.18);
+    }
+    .cc-villain button{
+      width:100%; margin-top:16px; padding:14px 16px; font-size:14px; font-weight:700;
+      letter-spacing:.16em; text-transform:uppercase; cursor:pointer; color:var(--ink);
+      background:linear-gradient(180deg,var(--gold-soft),var(--gold));
+      border:0; border-radius:8px; transition:transform .08s,filter .15s;
+    }
+    .cc-villain button:hover{filter:brightness(1.07)}
+    .cc-villain button:active{transform:translateY(1px)}
+    .cc-villain .cc-result{
+      margin-top:26px; padding:26px 18px; min-height:90px;
+      border:1px dashed rgba(205,170,80,.35); border-radius:10px;
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      opacity:0; transform:translateY(8px); transition:opacity .35s,transform .35s;
+    }
+    .cc-villain .cc-result.show{opacity:1; transform:none}
+    .cc-villain .cc-tag{
+      font-size:10px; letter-spacing:.3em; text-transform:uppercase; color:#888; margin-bottom:10px;
+    }
+    .cc-villain .cc-name{
+      font-size:30px; line-height:1.2; font-weight:800; color:var(--gold-soft);
+      text-shadow:0 2px 18px rgba(205,170,80,.25);
+    }
+    .cc-villain .cc-title{font-size:13px; color:#bbb; margin-top:10px; font-style:italic}
+    .cc-villain .cc-copy{
+      margin-top:18px; width:auto; padding:9px 20px; font-size:11px;
+      background:transparent; color:var(--gold); border:1px solid rgba(205,170,80,.5);
+    }
+    .cc-villain .cc-copy:hover{background:rgba(205,170,80,.1); filter:none}
+    @media(max-width:480px){
+      .cc-villain{padding:24px 18px} .cc-villain .cc-name{font-size:24px}
+    }
+  </style>
+
+  <h2>Supervillain Name Generator</h2>
+  <p class="cc-sub">Enter your name to discover your true villain identity.</p>
+
+  <label for="cc-input">Your name</label>
+  <input id="cc-input" type="text" autocomplete="off" spellcheck="false"
+         placeholder="e.g. Dave Shaw" maxlength="40" />
+  <button id="cc-go" type="button">Reveal My Villain Name</button>
+
+  <div id="cc-out" class="cc-result" aria-live="polite">
+    <span class="cc-tag">Your villain identity</span>
+    <span id="cc-villain-name" class="cc-name"></span>
+    <span id="cc-villain-title" class="cc-title"></span>
+    <button id="cc-copy" class="cc-copy" type="button">Copy</button>
+  </div>
+
+  <script>
+  (function(){
+    var TITLES = ["Doctor","Lord","Baron","Madame","Professor","Count","Emperor",
+      "The","Sister","Mistress","Overlord","General","Captain","Duke","Reverend","Warlord"];
+    var ADJ = ["Malevolent","Obsidian","Venomous","Crimson","Iron","Shadow","Vile",
+      "Eternal","Savage","Wretched","Phantom","Toxic","Grim","Infernal","Frostbitten",
+      "Ravenous","Cursed","Diabolical","Sinister","Hollow","Brazen","Wicked","Dread","Abyssal"];
+    var NOUN = ["Serpent","Vortex","Reaper","Specter","Fang","Talon","Cinder","Nightshade",
+      "Marauder","Basilisk","Scourge","Wraith","Hex","Carrion","Maw","Locust","Gravewind",
+      "Thornheart","Ashfall","Doomspire","Voidcaller","Skullgrin","Bonereaver","Direwing"];
+    var EPITHET = ["Devourer of Worlds","Bane of the Meek","Architect of Ruin",
+      "Harbinger of the End","Keeper of the Black Vault","Scourge of Nations",
+      "Bringer of the Long Night","Master of a Thousand Schemes","Tyrant of the Forgotten City",
+      "Sovereign of Shadows","Breaker of Crowns","Herald of the Eclipse"];
+
+    // Deterministic 32-bit hash (FNV-1a style) so a name always maps
+    // to the same villain — like the Wu-Tang generator.
+    function hash(str){
+      var h = 0x811c9dc5;
+      for (var i=0;i<str.length;i++){
+        h ^= str.charCodeAt(i);
+        h = (h * 0x01000193) >>> 0;
+      }
+      return h >>> 0;
+    }
+    function pick(arr, seed){ return arr[seed % arr.length]; }
+
+    function generate(raw){
+      var name = (raw||"").trim().toLowerCase().replace(/\s+/g," ");
+      if(!name) return null;
+      var h = hash(name);
+      // Derive several independent indices from the single hash.
+      var title = pick(TITLES, h);
+      var adj   = pick(ADJ,   Math.floor(h / 7));
+      var noun  = pick(NOUN,  Math.floor(h / 31));
+      var epi   = pick(EPITHET, Math.floor(h / 101));
+      return { villain: title + " " + adj + " " + noun, title: '"' + epi + '"' };
+    }
+
+    var input = document.getElementById("cc-input");
+    var out   = document.getElementById("cc-out");
+    var nameEl= document.getElementById("cc-villain-name");
+    var titleEl=document.getElementById("cc-villain-title");
+    var copyBtn=document.getElementById("cc-copy");
+
+    function reveal(){
+      var r = generate(input.value);
+      if(!r){ input.focus(); return; }
+      nameEl.textContent = r.villain;
+      titleEl.textContent = r.title;
+      out.classList.add("show");
+    }
+
+    document.getElementById("cc-go").addEventListener("click", reveal);
+    input.addEventListener("keydown", function(e){ if(e.key==="Enter") reveal(); });
+
+    copyBtn.addEventListener("click", function(){
+      var text = nameEl.textContent + " — " + titleEl.textContent;
+      function done(){ var o=copyBtn.textContent; copyBtn.textContent="Copied!";
+        setTimeout(function(){ copyBtn.textContent=o; },1400); }
+      if(navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(text).then(done, done);
+      } else {
+        var t=document.createElement("textarea"); t.value=text;
+        document.body.appendChild(t); t.select();
+        try{ document.execCommand("copy"); }catch(e){}
+        document.body.removeChild(t); done();
+      }
+    });
+  })();
+  </script>
+</div>

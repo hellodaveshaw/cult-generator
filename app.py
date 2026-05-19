@@ -442,6 +442,22 @@ def home():
     return "Cult generator live", 200
 
 
+_VILLAIN_HTML = (Path(__file__).parent / "villain_generator.html").read_text(encoding="utf-8")
+
+
+@app.get("/villain")
+def villain_generator():
+    """Live preview of the embeddable supervillain name generator."""
+    page = (
+        "<!doctype html><html><head><meta charset='utf-8'>"
+        "<meta name='viewport' content='width=device-width,initial-scale=1'>"
+        "<title>Supervillain Name Generator</title>"
+        "<style>body{margin:0;background:#0c0c0c}</style></head><body>"
+        f"{_VILLAIN_HTML}</body></html>"
+    )
+    return page, 200, {"Content-Type": "text/html; charset=utf-8"}
+
+
 @app.post("/webhook/order-paid")
 def webhook_order_paid():
     raw = request.get_data(cache=False, as_text=False)
