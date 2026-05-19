@@ -1,0 +1,11 @@
+App(
+    appid="cult_generator",
+    name="Cult Generator",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="cult_generator_app",
+    stack_size=2 * 1024,
+    fap_category="Misc",
+    fap_author="Cult of Customs",
+    fap_version="1.0",
+    fap_description="Conjures a random cult name, prophecy, and a procedurally drawn occult sigil.",
+)
