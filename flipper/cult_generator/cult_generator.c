@@ -49,10 +49,19 @@ typedef struct {
     uint8_t step; // sigil skip factor
 } CultState;
 
+typedef enum {
+    CultScreenSplash,
+    CultScreenMain,
+} CultScreen;
+
+#define CULT_SPLASH_TIMEOUT_MS 3500
+
 typedef struct {
     FuriMessageQueue* input_queue;
     FuriMutex* mutex;
     CultState cult;
+    CultScreen screen;
+    uint32_t splash_start;
     bool running;
 } CultApp;
 
@@ -107,9 +116,34 @@ static void draw_sigil(Canvas* canvas, const CultState* c, int cx, int cy, int r
     canvas_draw_dot(canvas, cx, cy);
 }
 
+// Fixed clean pentagram used as the splash emblem.
+static const CultState kSplashSigil = {.points = 5, .step = 2};
+
+static void draw_splash(Canvas* canvas) {
+    canvas_clear(canvas);
+
+    draw_sigil(canvas, &kSplashSigil, 20, 32, 14);
+    draw_sigil(canvas, &kSplashSigil, 108, 32, 14);
+
+    canvas_set_font(canvas, FontPrimary);
+    canvas_draw_str_aligned(canvas, 64, 16, AlignCenter, AlignTop, "CULT");
+    canvas_draw_str_aligned(canvas, 64, 30, AlignCenter, AlignTop, "GENERATOR");
+
+    canvas_set_font(canvas, FontSecondary);
+    canvas_draw_str_aligned(canvas, 64, 47, AlignCenter, AlignTop, "Cult of Customs");
+    canvas_draw_str_aligned(canvas, 64, 56, AlignCenter, AlignTop, "press any key");
+}
+
 static void cult_draw_callback(Canvas* canvas, void* ctx) {
     CultApp* app = ctx;
     furi_check(furi_mutex_acquire(app->mutex, FuriWaitForever) == FuriStatusOk);
+
+    if(app->screen == CultScreenSplash) {
+        draw_splash(canvas);
+        furi_mutex_release(app->mutex);
+        return;
+    }
+
     const CultState* c = &app->cult;
 
     canvas_clear(canvas);
@@ -147,6 +181,8 @@ int32_t cult_generator_app(void* p) {
     app->input_queue = furi_message_queue_alloc(8, sizeof(InputEvent));
     app->mutex = furi_mutex_alloc(FuriMutexTypeNormal);
     app->running = true;
+    app->screen = CultScreenSplash;
+    app->splash_start = furi_get_tick();
     cult_roll(&app->cult);
 
     ViewPort* view_port = view_port_alloc();
@@ -159,15 +195,32 @@ int32_t cult_generator_app(void* p) {
     InputEvent event;
     while(app->running) {
         if(furi_message_queue_get(app->input_queue, &event, 100) != FuriStatusOk) {
+            // Auto-advance the splash after the timeout elapses.
+            if(app->screen == CultScreenSplash &&
+               (furi_get_tick() - app->splash_start) >= CULT_SPLASH_TIMEOUT_MS) {
+                furi_check(furi_mutex_acquire(app->mutex, FuriWaitForever) == FuriStatusOk);
+                app->screen = CultScreenMain;
+                furi_mutex_release(app->mutex);
+                view_port_update(view_port);
+            }
             continue;
         }
         if(event.type != InputTypeShort && event.type != InputTypeRepeat) {
             continue;
         }
-        switch(event.key) {
-        case InputKeyBack:
+        if(event.key == InputKeyBack) {
             app->running = false;
-            break;
+            continue;
+        }
+        if(app->screen == CultScreenSplash) {
+            // Any key dismisses the splash and reveals the first cult.
+            furi_check(furi_mutex_acquire(app->mutex, FuriWaitForever) == FuriStatusOk);
+            app->screen = CultScreenMain;
+            furi_mutex_release(app->mutex);
+            view_port_update(view_port);
+            continue;
+        }
+        switch(event.key) {
         case InputKeyOk:
         case InputKeyRight:
         case InputKeyLeft:
