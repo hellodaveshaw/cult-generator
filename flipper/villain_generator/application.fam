@@ -1,0 +1,12 @@
+App(
+    appid="villain_generator",
+    name="Villain Generator",
+    apptype=FlipperAppType.EXTERNAL,
+    entry_point="villain_generator_app",
+    stack_size=2 * 1024,
+    fap_category="Misc",
+    fap_icon="bolt_10px.png",
+    fap_author="Department of Menace",
+    fap_version="1.0",
+    fap_description="Generates a supervillain alias, evil scheme, and a procedurally drawn menace emblem.",
+)
