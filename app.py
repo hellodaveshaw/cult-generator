@@ -324,7 +324,13 @@ def shopify_auth_callback():
 # =========================================================
 # Shopify Admin API helper (writes crest URL to order)
 # =========================================================
+CREST_METAFIELD_NAMESPACE = "cult_generator"
+CREST_METAFIELD_KEY = "crest_url"
+
+
 def add_crest_url_to_order(order_id: str, crest_url: str) -> None:
+    # Upsert via GraphQL metafieldsSet so we don't clobber unrelated order data
+    # (the REST orders PUT replaces note_attributes wholesale).
     token = load_shopify_admin_token()
     if not token:
         raise RuntimeError("No Shopify Admin token available. Run /install then approve OAuth first.")
@@ -332,24 +338,39 @@ def add_crest_url_to_order(order_id: str, crest_url: str) -> None:
     if not SHOPIFY_SHOP:
         raise RuntimeError("Missing SHOPIFY_SHOP")
 
-    url = f"https://{SHOPIFY_SHOP}/admin/api/{SHOPIFY_API_VERSION}/orders/{order_id}.json"
+    url = f"https://{SHOPIFY_SHOP}/admin/api/{SHOPIFY_API_VERSION}/graphql.json"
     headers = {
         "X-Shopify-Access-Token": token,
         "Content-Type": "application/json",
     }
 
-    payload = {
-        "order": {
-            "id": int(order_id),
-            "note_attributes": [
-                {"name": "Crest Download", "value": crest_url}
-            ]
-        }
+    mutation = """
+    mutation SetCrestMetafield($metafields: [MetafieldsSetInput!]!) {
+      metafieldsSet(metafields: $metafields) {
+        metafields { id }
+        userErrors { field message }
+      }
+    }
+    """
+    variables = {
+        "metafields": [{
+            "ownerId": f"gid://shopify/Order/{int(order_id)}",
+            "namespace": CREST_METAFIELD_NAMESPACE,
+            "key": CREST_METAFIELD_KEY,
+            "type": "url",
+            "value": crest_url,
+        }]
     }
 
-    r = requests.put(url, headers=headers, data=json.dumps(payload), timeout=15)
+    r = requests.post(url, headers=headers, json={"query": mutation, "variables": variables}, timeout=15)
     if r.status_code >= 300:
         raise RuntimeError(f"Shopify update failed: {r.status_code} {r.text}")
+
+    body = r.json()
+    errors = body.get("errors") or []
+    user_errors = (body.get("data", {}).get("metafieldsSet", {}) or {}).get("userErrors", []) or []
+    if errors or user_errors:
+        raise RuntimeError(f"Shopify metafieldsSet error: {errors or user_errors}")
 
 
 # =========================================================
@@ -442,6 +463,17 @@ def home():
     return "Cult generator live", 200
 
 
+@app.get("/healthz")
+def healthz():
+    return jsonify({"ok": True}), 200
+
+
+def _crest_public_url(object_key: str) -> str:
+    if R2_PUBLIC_BASE_URL:
+        return f"{R2_PUBLIC_BASE_URL.rstrip('/')}/{object_key.lstrip('/')}"
+    return f"{R2_ENDPOINT_URL.rstrip('/')}/{R2_BUCKET}/{object_key.lstrip('/')}"
+
+
 @app.post("/webhook/order-paid")
 def webhook_order_paid():
     raw = request.get_data(cache=False, as_text=False)
@@ -457,16 +489,25 @@ def webhook_order_paid():
     except Exception:
         abort(400, "Invalid JSON")
 
-    order_id = payload.get("id") or payload.get("order_id")
-    if not order_id:
-        log.warning("Webhook received but no order id found in payload")
-        return jsonify({"ok": True, "note": "No order id in payload"}), 200
+    order_id_raw = payload.get("id") or payload.get("order_id")
+    try:
+        order_id = int(order_id_raw)
+    except (TypeError, ValueError):
+        log.warning("Webhook received but order id is missing or non-numeric: %r", order_id_raw)
+        return jsonify({"ok": True, "note": "No valid order id in payload"}), 200
 
     try:
-        png_bytes = generate_crest_png_bytes()
-
         object_key = f"crests/order_{order_id}.png"
-        crest_url = upload_png_to_r2(png_bytes, object_key)
+
+        # Idempotency: Shopify retries webhooks on timeout/non-2xx. If a crest
+        # already exists for this order, reuse it and just (re-)write the
+        # metafield so we don't burn unique hashes or hand out a different image.
+        if r2_object_exists(object_key):
+            crest_url = _crest_public_url(object_key)
+            log.info("Crest already exists for order %s; reusing", order_id)
+        else:
+            png_bytes = generate_crest_png_bytes()
+            crest_url = upload_png_to_r2(png_bytes, object_key)
 
         add_crest_url_to_order(str(order_id), crest_url)
 
