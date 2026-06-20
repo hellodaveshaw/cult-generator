@@ -90,27 +90,34 @@
 
   <script>
   (function(){
-    var TITLES = ["Doctor","Lord","Baron","Professor","Count","Emperor","The",
-      "Overlord","General","Captain","Duke","Reverend","Warlord","Tyrant",
-      "Archon","Sovereign","Magister","Commander","Inquisitor","Prophet"];
-    var ADJ = ["Malevolent","Obsidian","Venomous","Crimson","Iron","Shadow","Vile",
-      "Eternal","Savage","Wretched","Phantom","Toxic","Grim","Infernal","Frostbitten",
-      "Ravenous","Cursed","Diabolical","Sinister","Hollow","Brazen","Wicked","Dread","Abyssal"];
-    var NOUN = ["Serpent","Vortex","Reaper","Specter","Fang","Talon","Cinder","Nightshade",
-      "Marauder","Basilisk","Scourge","Wraith","Hex","Carrion","Maw","Locust","Gravewind",
-      "Thornheart","Ashfall","Doomspire","Voidcaller","Skullgrin","Bonereaver","Direwing"];
-    var EPITHET = ["Devourer of Worlds","Bane of the Meek","Architect of Ruin",
-      "Harbinger of the End","Keeper of the Black Vault","Scourge of Nations",
-      "Bringer of the Long Night","Master of a Thousand Schemes","Tyrant of the Forgotten City",
-      "Sovereign of Shadows","Breaker of Crowns","Herald of the Eclipse"];
+    // Gender-neutral titles only. Paired with mundane modifiers and
+    // nouns for that dry, British-supervillain feel.
+    var TITLES = ["Doctor","Professor","Captain","General","Commander","Reverend",
+      "Overlord","Tyrant","Archon","Sovereign","Magister","Inquisitor","Prophet",
+      "Patron","Custodian","Conductor","Director","Marshal","Chancellor","The"];
+    var ADJ = ["Insufferable","Sanctimonious","Officious","Pompous","Pedantic",
+      "Smug","Petulant","Lukewarm","Mediocre","Disappointing","Underwhelming","Tepid",
+      "Surly","Querulous","Truculent","Disgruntled","Curmudgeonly","Bumbling",
+      "Indignant","Dyspeptic","Censorious","Niggling","Sullen","Damp"];
+    var NOUN = ["Inconvenience","Disappointment","Vexation","Bureaucracy","Footnote",
+      "Spreadsheet","Kerfuffle","Grievance","Pedantry","Tantrum","Errand","Mishap",
+      "Setback","Hiccup","Tedium","Loophole","Quibble","Faff","Nuisance","Bother",
+      "Hesitation","Inquiry","Annoyance","Misgiving"];
+    var EPITHET = ["Bringer of the Mild Inconvenience","Architect of the Awkward Silence",
+      "Harbinger of the Unread Email","Sovereign of the Lost Sock",
+      "Keeper of the Misplaced Apostrophe","Custodian of the Slightly Wrong Receipt",
+      "Scourge of the Sunday Roast","Conductor of the Unnecessary Meeting",
+      "Patron of the Passive-Aggressive Post-It","Disturber of the Orderly Queue",
+      "Curator of the Half-Finished Cuppa","Champion of the Misread Instruction"];
 
-    // Deterministic 32-bit hash (FNV-1a style) so a name always maps
-    // to the same villain — like the Wu-Tang generator.
+    // Deterministic FNV-1a 32-bit hash so a name always maps to the
+    // same villain. Math.imul gives proper 32-bit multiply — plain `*`
+    // loses precision once the product exceeds 2^53.
     function hash(str){
       var h = 0x811c9dc5;
       for (var i=0;i<str.length;i++){
         h ^= str.charCodeAt(i);
-        h = (h * 0x01000193) >>> 0;
+        h = Math.imul(h, 0x01000193) >>> 0;
       }
       return h >>> 0;
     }
